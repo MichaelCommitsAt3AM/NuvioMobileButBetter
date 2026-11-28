@@ -201,6 +201,45 @@ class HomeCatalogSettingsRepositoryTest {
     }
 
     @Test
+    fun aChosenCatalogOfAnAddonThatFailedToLoadIsNotReplaced() {
+        val torrentio = catalogAddon("torrentio", AddonCatalog("other", "torrents", "TorBox Torrents"))
+            .withResources(*streamResources)
+        val metadata = catalogAddon("metadata", AddonCatalog("movie", "trending", "Trending"))
+            .withResources(metaResource)
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(torrentio, metadata))
+        assertEquals(listOf("metadata:movie:trending"), heroKeys())
+
+        // The metadata add-on's manifest fetch failed this launch: Torrentio must not take its place.
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(torrentio, metadata.copy(manifest = null, isRefreshing = false)))
+        assertEquals(emptyList(), heroKeys())
+
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(torrentio, metadata))
+        assertEquals(listOf("metadata:movie:trending"), heroKeys())
+    }
+
+    @Test
+    fun aRemotePullBeforeAnAddonLoadsKeepsItsChosenCatalog() {
+        val torrentio = catalogAddon("torrentio", AddonCatalog("other", "torrents", "TorBox Torrents"))
+            .withResources(*streamResources)
+        val metadata = catalogAddon("metadata", AddonCatalog("movie", "trending", "Trending"))
+            .withResources(metaResource)
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(torrentio, metadata))
+        assertEquals(listOf("metadata:movie:trending"), heroKeys())
+
+        // Next launch: the synced order (which never got the metadata catalog) arrives before any add-on loads.
+        HomeCatalogSettingsRepository.clearLocalState()
+        HomeCatalogSettingsRepository.applyFromRemote(
+            SyncHomeCatalogPayload(
+                items = listOf(SyncCatalogItem(addonId = "torrentio", type = "other", catalogId = "torrents")),
+            ),
+        )
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(torrentio, metadata.copy(manifest = null, isRefreshing = false)))
+        HomeCatalogSettingsRepository.syncCatalogs(listOf(torrentio, metadata))
+
+        assertEquals(listOf("metadata:movie:trending"), heroKeys())
+    }
+
+    @Test
     fun nothingIsSelectedWhileAnAddonIsStillLoading() {
         val chosen = catalogAddon("chosen", AddonCatalog("movie", "new", "New"))
         val other = catalogAddon("other", AddonCatalog("movie", "trending", "Trending"))

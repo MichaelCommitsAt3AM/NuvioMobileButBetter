@@ -121,6 +121,12 @@ object HomeCatalogSettingsRepository {
     private var lastCollectionSync: Pair<List<Collection>, String>? = null
     /** True while an add-on's manifest is still on its way, so the catalog list is incomplete. */
     private var catalogsPending = false
+    /**
+     * True until the add-on catalogs have been synced, and while any enabled add-on has no manifest (still
+     * loading, or its fetch failed). Its catalogs are then missing from [definitions], so a stored preference
+     * for one of them is not stale and must be kept, along with the user's featured choice.
+     */
+    private var catalogsIncomplete = true
     private val preferencesRef = atomic<Map<String, StoredHomeCatalogPreference>>(emptyMap())
     private var preferences: Map<String, StoredHomeCatalogPreference>
         get() = preferencesRef.value
@@ -142,6 +148,7 @@ object HomeCatalogSettingsRepository {
         lastCatalogSync = null
         lastCollectionSync = null
         catalogsPending = false
+        catalogsIncomplete = true
         cancelHeroAutoSelect()
         _uiState.value = HomeCatalogSettingsUiState()
     }
@@ -153,6 +160,7 @@ object HomeCatalogSettingsRepository {
         lastCatalogSync = null
         lastCollectionSync = null
         catalogsPending = false
+        catalogsIncomplete = true
         cancelHeroAutoSelect()
         preferences = emptyMap()
         heroEnabled = true
@@ -170,6 +178,7 @@ object HomeCatalogSettingsRepository {
         collectionDefinitions = buildCollectionDefinitions(collections)
         lastCatalogSync = syncInput
         catalogsPending = addons.any { it.manifest == null && it.isRefreshing }
+        catalogsIncomplete = addons.any { it.enabled && it.manifest == null }
         lastCollectionSync = lastCollectionSync?.takeIf {
             it.first == collections && it.second == syncInput.locale
         }
@@ -190,7 +199,7 @@ object HomeCatalogSettingsRepository {
      * catalog change) so it is made from the full add-on set rather than the first add-on to load.
      */
     private fun scheduleHeroAutoSelect() {
-        if (catalogsPending || selectedHeroSourceCount() > 0) {
+        if (catalogsPending || hasHeroSourceSelection()) {
             cancelHeroAutoSelect()
             return
         }
@@ -223,7 +232,7 @@ object HomeCatalogSettingsRepository {
      * catalogs further down. Returns whether a source was selected.
      */
     private fun selectFirstHeroSourceIfNone(): Boolean {
-        if (catalogsPending || selectedHeroSourceCount() > 0) return false
+        if (catalogsPending || hasHeroSourceSelection()) return false
         val definitionsByKey = definitions.associateBy { it.key }
         val first = preferences.values
             .filter { it.key in definitionsByKey }
@@ -521,6 +530,21 @@ object HomeCatalogSettingsRepository {
         }
     }
 
+    /**
+     * Whether the user has a featured source. A selected catalog of an add-on whose manifest has not loaded
+     * yet still counts: otherwise a slow or failing add-on (e.g. a hosted metadata add-on) would have its
+     * catalog replaced by whichever add-on loaded first.
+     */
+    private fun hasHeroSourceSelection(): Boolean {
+        val catalogKeys = definitions.mapTo(mutableSetOf()) { it.key }
+        return preferences.any { (itemKey, preference) ->
+            preference.heroSourceEnabled &&
+                (itemKey in catalogKeys || (catalogsIncomplete && !itemKey.isCollectionKey()))
+        }
+    }
+
+    private fun String.isCollectionKey(): Boolean = startsWith("collection_")
+
     private fun selectedHeroSourceCount(excludingKey: String? = null): Int {
         val catalogKeys = definitions.mapTo(mutableSetOf()) { it.key }
         return preferences.count { (itemKey, preference) ->
@@ -617,8 +641,15 @@ object HomeCatalogSettingsRepository {
             }
             val remoteKeys = remotePreferences.keys
             val knownKeys = knownPreferenceKeys()
+            // The remote list can lack catalogs this device has (the order is only pushed on user edits, and
+            // is shared with other devices), so a local entry missing from it is kept unless it is known to
+            // be stale. While some add-on has not loaded, its catalogs are unknown rather than stale.
             val preservedPreferences = preferences.filterKeys { key ->
-                key !in remoteKeys && (key in knownKeys || key.requiresExplicitSyncKey())
+                key !in remoteKeys && (
+                    key in knownKeys ||
+                        key.requiresExplicitSyncKey() ||
+                        (catalogsIncomplete && !key.isCollectionKey())
+                    )
             }
             preferences = preservedPreferences + remotePreferences
             normalizePreferences()
