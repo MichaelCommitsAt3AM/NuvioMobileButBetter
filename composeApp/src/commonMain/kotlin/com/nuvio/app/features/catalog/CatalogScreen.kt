@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.features.library.rememberWatchedArtwork
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -208,7 +209,12 @@ fun CatalogScreen(
                         items = uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
                         key = { item -> item.lazyKey },
                     ) { keyedItem ->
-                        val item = keyedItem.value
+                        // Watched lists: poster-less titles look up artwork while on screen.
+                        val item = if (target is CatalogTarget.Watched) {
+                            rememberWatchedArtwork(keyedItem.value)
+                        } else {
+                            keyedItem.value
+                        }
                         CatalogPosterTile(
                             item = item,
                             cornerRadiusDp = posterCardStyle.cornerRadiusDp,

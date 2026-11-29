@@ -132,7 +132,7 @@ class LibraryWatchedTest {
     }
 
     @Test
-    fun `meta fills in a missing poster, backdrop and logo`() {
+    fun `card artwork from meta fills in a missing poster, backdrop and logo`() {
         val finished = buildLibraryWatchedRows(
             watchedItems = emptyList(),
             progressEntries = listOf(progress("tt1", updatedAt = 1, completed = true)),
@@ -140,14 +140,16 @@ class LibraryWatchedTest {
         ).movies.single()
         assertTrue(finished.needsArtwork)
 
-        val resolved = finished.withMeta(
-            MetaDetails(id = "tt1", type = "movie", name = "M", poster = "meta-poster", background = "meta-backdrop", logo = "meta-logo"),
-        )
+        val artwork = MetaDetails(id = "tt1", type = "movie", name = "M", poster = "meta-poster", background = "meta-backdrop", logo = "meta-logo")
+            .toWatchedArtwork()
+        val resolved = finished.withArtwork(artwork)
         assertEquals("meta-poster", resolved.poster)
         assertEquals("meta-backdrop", resolved.banner)
         assertEquals("meta-logo", resolved.logo)
         assertFalse(resolved.needsArtwork)
 
-        assertEquals(finished, finished.withMeta(null))
+        assertEquals(finished, finished.withArtwork(null))
+        // Meta without a poster is no artwork: the card keeps asking later.
+        assertNull(MetaDetails(id = "tt1", type = "movie", name = "M", background = "bg").toWatchedArtwork())
     }
 }

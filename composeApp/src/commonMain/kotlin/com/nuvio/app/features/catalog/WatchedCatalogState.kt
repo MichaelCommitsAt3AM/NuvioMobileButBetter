@@ -1,8 +1,9 @@
 package com.nuvio.app.features.catalog
 
-import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryUiState
+import com.nuvio.app.features.library.WatchedArtworkRepository
+import com.nuvio.app.features.library.withWatchedArtwork
 import com.nuvio.app.features.library.buildLibraryWatchedRows
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
@@ -24,23 +25,10 @@ internal fun watchedCatalogStates(
         watchedCatalogState(target, watchedState, progressState, libraryState)
     }.distinctUntilChanged()
 
-internal fun watchedArtworkKey(item: MetaPreview): String = "${item.type}:${item.id}"
-
-/** Fills posters (and backdrops / logos) the watch history didn't have from fetched meta. */
-internal fun List<MetaPreview>.withMetaArtwork(artwork: Map<String, MetaDetails>): List<MetaPreview> =
-    if (artwork.isEmpty()) {
-        this
-    } else {
-        map { item ->
-            val meta = artwork[watchedArtworkKey(item)] ?: return@map item
-            item.copy(
-                poster = item.poster ?: meta.poster?.takeIf { it.isNotBlank() },
-                banner = item.banner ?: meta.background?.takeIf { it.isNotBlank() },
-                logo = item.logo ?: meta.logo?.takeIf { it.isNotBlank() },
-                releaseInfo = item.releaseInfo ?: meta.releaseInfo,
-            )
-        }
-    }
+/** Poster-less titles take the artwork saved for them earlier, so it shows at once. */
+internal fun List<MetaPreview>.withSavedWatchedArtwork(): List<MetaPreview> = map { item ->
+    if (item.poster != null) item else item.withWatchedArtwork(WatchedArtworkRepository.cached(item.type, item.id))
+}
 
 internal fun watchedCatalogState(
     target: CatalogTarget.Watched,

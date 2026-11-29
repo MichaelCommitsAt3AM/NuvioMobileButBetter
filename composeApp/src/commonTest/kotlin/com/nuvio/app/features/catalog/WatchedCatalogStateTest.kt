@@ -4,6 +4,8 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryUiState
 import com.nuvio.app.features.library.LibraryWatchedSortOption
+import com.nuvio.app.features.library.toWatchedArtwork
+import com.nuvio.app.features.library.withWatchedArtwork
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
@@ -45,21 +47,15 @@ class WatchedCatalogStateTest {
     }
 
     @Test
-    fun `missing posters are filled from fetched meta without touching existing ones`() {
-        val items = listOf(
-            MetaPreview(id = "a", type = "movie", name = "A"),
-            MetaPreview(id = "b", type = "movie", name = "B", poster = "own-poster"),
-        )
-        val artwork = mapOf(
-            "movie:a" to MetaDetails(id = "a", type = "movie", name = "A", poster = "meta-poster-a", background = "meta-bg-a"),
-            "movie:b" to MetaDetails(id = "b", type = "movie", name = "B", poster = "meta-poster-b"),
-        )
+    fun `artwork fills only what a title is missing`() {
+        val artwork = MetaDetails(id = "a", type = "movie", name = "A", poster = "meta-poster", background = "meta-bg").toWatchedArtwork()
 
-        val filled = items.withMetaArtwork(artwork)
+        val missing = MetaPreview(id = "a", type = "movie", name = "A").withWatchedArtwork(artwork)
+        assertEquals("meta-poster", missing.poster)
+        assertEquals("meta-bg", missing.banner)
 
-        assertEquals("meta-poster-a", filled[0].poster)
-        assertEquals("meta-bg-a", filled[0].banner)
-        assertEquals("own-poster", filled[1].poster)
+        val own = MetaPreview(id = "b", type = "movie", name = "B", poster = "own-poster").withWatchedArtwork(artwork)
+        assertEquals("own-poster", own.poster)
     }
 
     @Test

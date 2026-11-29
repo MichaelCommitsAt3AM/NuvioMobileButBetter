@@ -8,8 +8,6 @@ import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.library.LibraryRepository
-import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.servers.ServerCatalog
@@ -26,10 +24,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -146,41 +140,21 @@ object CatalogRepository {
             WatchedRepository.ensureLoaded()
             WatchProgressRepository.ensureLoaded()
             LibraryRepository.ensureLoaded()
-            // Titles whose history entry has no poster get it from their meta, a few
-            // at a time; fetches are cached, so ones already seen on the tab are instant.
-            val artwork = MutableStateFlow<Map<String, MetaDetails>>(emptyMap())
-            val requested = mutableSetOf<String>()
-            val fetchLimit = Semaphore(4)
-            combine(
-                watchedCatalogStates(
-                    target = target,
-                    watched = WatchedRepository.uiState,
-                    progress = WatchProgressRepository.visibleUiState,
-                    library = LibraryRepository.visibleUiState,
-                ),
-                artwork,
-            ) { state, art -> state to art }.collect { (state, art) ->
+            // Poster-less titles use their saved artwork straight away; the rest are
+            // looked up by each card once it is on screen (rememberWatchedArtwork).
+            watchedCatalogStates(
+                target = target,
+                watched = WatchedRepository.uiState,
+                progress = WatchProgressRepository.visibleUiState,
+                library = LibraryRepository.visibleUiState,
+            ).collect { state ->
                 if (activeRequest != request) return@collect
-                if (KidsProfileRepository.active == null) {
-                    state.items.filter { it.poster == null }.forEach { item ->
-                        val key = watchedArtworkKey(item)
-                        if (!requested.add(key)) return@forEach
-                        launch {
-                            val meta = fetchLimit.withPermit {
-                                runCatching { MetaDetailsRepository.fetch(item.type, item.id) }
-                                    .onFailure { if (it is CancellationException) throw it }
-                                    .getOrNull()
-                            } ?: return@launch
-                            artwork.update { it + (key to meta) }
-                        }
-                    }
-                }
                 CustomPosterUrlRepository.ensureLoaded()
                 val posterPattern = CustomPosterUrlRepository.patternForScreen(
                     com.nuvio.app.core.poster.CustomPosterScreen.LIBRARY
                 )
                 _uiState.value = state.copy(
-                    items = state.items.withMetaArtwork(art).withCustomPosterUrls(posterPattern),
+                    items = state.items.withSavedWatchedArtwork().withCustomPosterUrls(posterPattern),
                 )
             }
         }

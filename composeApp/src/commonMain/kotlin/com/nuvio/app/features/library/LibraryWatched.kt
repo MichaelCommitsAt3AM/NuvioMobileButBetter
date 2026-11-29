@@ -1,6 +1,5 @@
 package com.nuvio.app.features.library
 
-import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
@@ -49,7 +48,7 @@ internal fun libraryWatchedEntryKey(entry: LibraryWatchedEntry): String =
  * at least one watched episode, and anything whose progress reached the end.
  * Artwork comes from the library copy of a title when there is one, then from the
  * history and watch progress; titles still without a poster are filled in from
- * their meta by the UI ([withMeta]). Split into movies and series, each ordered by
+ * their artwork by the UI ([rememberWatchedArtwork]). Split into movies and series, each ordered by
  * [sortOption].
  */
 internal fun buildLibraryWatchedRows(
@@ -101,19 +100,6 @@ internal fun buildLibraryWatchedRows(
     val (movies, series) = entries.partition { it.isMovie }
     return LibraryWatchedRows(movies = movies, series = series)
 }
-
-/** Fills in the poster, backdrop, logo and release info from the title's meta. */
-internal fun LibraryWatchedEntry.withMeta(meta: MetaDetails?): LibraryWatchedEntry =
-    if (meta == null) {
-        this
-    } else {
-        copy(
-            poster = poster ?: meta.poster.nonBlank(),
-            banner = banner ?: meta.background.nonBlank(),
-            logo = logo ?: meta.logo.nonBlank(),
-            releaseInfo = releaseInfo ?: meta.releaseInfo,
-        )
-    }
 
 private val LibraryWatchedSortOption.comparator: Comparator<LibraryWatchedEntry>
     get() = when (this) {

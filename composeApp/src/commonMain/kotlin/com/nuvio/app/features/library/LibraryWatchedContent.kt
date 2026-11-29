@@ -6,10 +6,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.poster.withCustomPosterUrl
@@ -17,12 +17,9 @@ import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
-import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
-import com.nuvio.app.features.profiles.KidsProfileRepository
-import kotlinx.coroutines.CancellationException
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_filter_sort
 import nuvio.composeapp.generated.resources.library_sort_title_asc
@@ -31,8 +28,13 @@ import nuvio.composeapp.generated.resources.library_sort_watched_desc
 import nuvio.composeapp.generated.resources.media_movies
 import nuvio.composeapp.generated.resources.media_series
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.flow.distinctUntilChanged
 
-private const val LIBRARY_WATCHED_ROW_PREVIEW_LIMIT = 18
+/** Titles a Watched row starts with, and how many more it adds as it is scrolled. */
+private const val LIBRARY_WATCHED_ROW_PAGE = 18
+
+/** How close to the last shown card a row loads its next titles. */
+private const val LIBRARY_WATCHED_ROW_LOAD_AHEAD = 6
 
 /** Placeholder rows while the watched history is still loading. */
 internal fun LazyListScope.libraryWatchedSkeletonItems() {
@@ -96,10 +98,22 @@ private fun LazyListScope.libraryWatchedRow(
                 rowState.scrollToItem(0)
             }
         }
+        // The row grows a page at a time as it nears its end, until it holds every title;
+        // a new sort starts again from the first page.
+        var shown by remember(sortOption) { mutableStateOf(LIBRARY_WATCHED_ROW_PAGE) }
+        LaunchedEffect(rowState, entries.size, sortOption) {
+            snapshotFlow { rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+                .distinctUntilChanged()
+                .collect { lastVisible ->
+                    if (shown < entries.size && lastVisible >= shown - LIBRARY_WATCHED_ROW_LOAD_AHEAD) {
+                        shown += LIBRARY_WATCHED_ROW_PAGE
+                    }
+                }
+        }
         NuvioShelfSection(
             title = stringResource(if (kind == "movies") Res.string.media_movies else Res.string.media_series),
-            // The row previews the first few; the arrow opens the full list.
-            entries = entries.take(LIBRARY_WATCHED_ROW_PREVIEW_LIMIT),
+            // The arrow still opens the full list in one screen.
+            entries = entries.take(shown),
             modifier = libraryContentTransitionModifier(),
             onViewAllClick = onViewAllClick,
             viewAllPillSize = NuvioViewAllPillSize.Compact,
@@ -135,17 +149,10 @@ private fun LibraryWatchedCard(
     onClick: ((MetaPreview) -> Unit)?,
     onLongClick: ((MetaPreview) -> Unit)?,
 ) {
-    // A few history entries have no poster: look it up once the card is on screen.
-    // Meta fetches are cached in memory, so scrolling back doesn't refetch.
-    val resolved by produceState(initialValue = entry, entry) {
-        if (!entry.needsArtwork || KidsProfileRepository.active != null) return@produceState
-        val meta = runCatching { MetaDetailsRepository.fetch(entry.type, entry.id) }
-            .onFailure { if (it is CancellationException) throw it }
-            .getOrNull()
-        value = entry.withMeta(meta)
-    }
+    // Poster-less history entries use saved artwork, or look it up while on screen.
+    val resolved = rememberWatchedArtwork(remember(entry) { entry.toMetaPreview() })
     val preview = remember(resolved, posterPattern) {
-        resolved.toMetaPreview().let {
+        resolved.let {
             if (posterPattern.isNotBlank()) it.withCustomPosterUrl(posterPattern) else it
         }
     }
