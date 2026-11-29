@@ -8,6 +8,10 @@ import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.servers.serverMessage
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
@@ -22,6 +26,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -46,6 +54,10 @@ object CatalogRepository {
         activeRequest = request
         if (target is CatalogTarget.Library) {
             observeInternalLibrary(request)
+            return
+        }
+        if (target is CatalogTarget.Watched) {
+            observeWatched(request)
             return
         }
         fetchPage(
@@ -125,6 +137,55 @@ object CatalogRepository {
         }
     }
 
+    private fun observeWatched(request: CatalogRequest) {
+        activeJob?.cancel()
+        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+
+        activeJob = scope.launch {
+            val target = request.target as CatalogTarget.Watched
+            WatchedRepository.ensureLoaded()
+            WatchProgressRepository.ensureLoaded()
+            LibraryRepository.ensureLoaded()
+            // Titles whose history entry has no poster get it from their meta, a few
+            // at a time; fetches are cached, so ones already seen on the tab are instant.
+            val artwork = MutableStateFlow<Map<String, MetaDetails>>(emptyMap())
+            val requested = mutableSetOf<String>()
+            val fetchLimit = Semaphore(4)
+            combine(
+                watchedCatalogStates(
+                    target = target,
+                    watched = WatchedRepository.uiState,
+                    progress = WatchProgressRepository.visibleUiState,
+                    library = LibraryRepository.visibleUiState,
+                ),
+                artwork,
+            ) { state, art -> state to art }.collect { (state, art) ->
+                if (activeRequest != request) return@collect
+                if (KidsProfileRepository.active == null) {
+                    state.items.filter { it.poster == null }.forEach { item ->
+                        val key = watchedArtworkKey(item)
+                        if (!requested.add(key)) return@forEach
+                        launch {
+                            val meta = fetchLimit.withPermit {
+                                runCatching { MetaDetailsRepository.fetch(item.type, item.id) }
+                                    .onFailure { if (it is CancellationException) throw it }
+                                    .getOrNull()
+                            } ?: return@launch
+                            artwork.update { it + (key to meta) }
+                        }
+                    }
+                }
+                CustomPosterUrlRepository.ensureLoaded()
+                val posterPattern = CustomPosterUrlRepository.patternForScreen(
+                    com.nuvio.app.core.poster.CustomPosterScreen.LIBRARY
+                )
+                _uiState.value = state.copy(
+                    items = state.items.withMetaArtwork(art).withCustomPosterUrls(posterPattern),
+                )
+            }
+        }
+    }
+
     private fun fetchPage(
         request: CatalogRequest,
         reset: Boolean,
@@ -160,7 +221,9 @@ object CatalogRepository {
 
                     is CatalogTarget.Server -> ServerCatalog.page(target, skip = requestedSkip)
 
-                    is CatalogTarget.Library -> error(getString(Res.string.catalog_load_failed))
+                    is CatalogTarget.Library,
+                    is CatalogTarget.Watched,
+                    -> error(getString(Res.string.catalog_load_failed))
                 }.withUnreleasedFilter(request.hideUnreleasedContent).let { page ->
                     page.copy(items = KidsProfileRepository.filter(page.items, { it.type }, { it.id }))
                 }
@@ -184,7 +247,9 @@ object CatalogRepository {
                     )
                     CustomPosterUrlRepository.ensureLoaded()
                     val posterScreen = when (request.target) {
-                        is CatalogTarget.Library -> com.nuvio.app.core.poster.CustomPosterScreen.LIBRARY
+                        is CatalogTarget.Library,
+                        is CatalogTarget.Watched,
+                        -> com.nuvio.app.core.poster.CustomPosterScreen.LIBRARY
                         is CatalogTarget.CollectionSource -> com.nuvio.app.core.poster.CustomPosterScreen.COLLECTIONS
                         else -> com.nuvio.app.core.poster.CustomPosterScreen.HOME
                     }
