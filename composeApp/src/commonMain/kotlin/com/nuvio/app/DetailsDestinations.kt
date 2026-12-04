@@ -86,6 +86,9 @@ internal fun DetailsDestination(
         id = route.id,
         onBack = onBack,
         onOpenDownloads = { navController.navigate(DownloadsRoute(downloadsTitle)) },
+        onOpenDownloadFilterSettings = {
+            navController.navigate(DownloadsRoute(downloadsTitle, openFilterSettings = true))
+        },
         onPlay = onPlay,
         onPlayManually = onPlayManually,
         onOpenMeta = onOpenMeta,

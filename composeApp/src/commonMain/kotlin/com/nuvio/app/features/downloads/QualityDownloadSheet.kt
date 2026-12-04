@@ -17,7 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +49,7 @@ import com.nuvio.app.features.details.MetaDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.download_filter_settings_title
 import nuvio.composeapp.generated.resources.download_quality_desc
 import nuvio.composeapp.generated.resources.download_quality_error
 import nuvio.composeapp.generated.resources.download_quality_large_file
@@ -82,6 +87,8 @@ fun QualityDownloadSheet(
     videoId: String = meta.id,
     /** Names what is being downloaded, e.g. "S2 E5 · Episode title". */
     subtitle: String? = null,
+    /** Opens the download filter settings; the settings button is hidden when null. */
+    onOpenFilterSettings: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -113,11 +120,33 @@ fun QualityDownloadSheet(
                 .padding(bottom = nuvioSafeBottomPadding(16.dp)),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.download_quality_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.download_quality_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onOpenFilterSettings != null) {
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                                onOpenFilterSettings()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(Res.string.download_filter_settings_title),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             if (subtitle != null) Message(subtitle)
             // Grow to the new height and crossfade when the options arrive, instead of snapping.
             AnimatedContent(

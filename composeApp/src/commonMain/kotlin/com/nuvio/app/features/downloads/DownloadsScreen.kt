@@ -114,7 +114,10 @@ fun DownloadsScreen(
     }
     val onOpenActions: (DownloadItem) -> Unit = { actionsItemId = it.id }
 
-    PlatformBackHandler(enabled = showFilterSettings || (selectedShowId != null && onBackFromShow == null)) {
+    // Opened straight into the filters (e.g. from the download quality sheet): back leaves the screen.
+    PlatformBackHandler(
+        enabled = (showFilterSettings && !initialShowFilterSettings) || (selectedShowId != null && onBackFromShow == null),
+    ) {
         if (showFilterSettings) showFilterSettings = false else selectedShowId = null
     }
 
@@ -128,6 +131,7 @@ fun DownloadsScreen(
                 },
                 onBack = {
                     when {
+                        showFilterSettings && initialShowFilterSettings -> onBack()
                         showFilterSettings -> showFilterSettings = false
                         selectedShowId != null -> onBackFromShow?.invoke() ?: run { selectedShowId = null }
                         else -> onBack()

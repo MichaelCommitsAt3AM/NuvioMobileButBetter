@@ -206,6 +206,7 @@ fun MetaDetailsScreen(
     onCompanyClick: ((MetaCompany, String) -> Unit)? = null,
     /** Opens the Downloads screen, e.g. from a download button while that download is running. */
     onOpenDownloads: (() -> Unit)? = null,
+    onOpenDownloadFilterSettings: (() -> Unit)? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
@@ -1311,6 +1312,7 @@ fun MetaDetailsScreen(
                                                             onSaveClick = toggleSaved,
                                                             onSaveLongClick = openLibraryListPicker,
                                                             onOpenDownloads = onOpenDownloads,
+                                                            onOpenDownloadFilterSettings = onOpenDownloadFilterSettings,
                                                         )
                                                     }
                                                 } else {
@@ -1451,6 +1453,7 @@ fun MetaDetailsScreen(
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onEpisodeDownload = { video -> openEpisodeDownload(video) },
                                         onOpenDownloads = onOpenDownloads,
+                                        onOpenDownloadFilterSettings = onOpenDownloadFilterSettings,
                                         onOpenMeta = onOpenMeta,
                                         onCastClick = onCastClick,
                                         onCompanyClick = onCompanyClick,
@@ -2014,6 +2017,7 @@ fun MetaDetailsScreen(
                     localizedEpisodeTitle(downloadingEpisode.title, downloadingEpisode.episode) ?: downloadingEpisode.title,
                 ).joinToString(" · "),
                 onDismiss = { episodeToDownload = null },
+                onOpenFilterSettings = onOpenDownloadFilterSettings,
             )
         }
 
@@ -2215,6 +2219,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     onSeasonLongPress: (Int) -> Unit,
     onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onOpenDownloads: (() -> Unit)? = null,
+    onOpenDownloadFilterSettings: (() -> Unit)? = null,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
@@ -2299,6 +2304,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onEpisodeLongPress = onEpisodeLongPress,
                     onEpisodeDownload = onEpisodeDownload,
                     onOpenDownloads = onOpenDownloads,
+                    onOpenDownloadFilterSettings = onOpenDownloadFilterSettings,
                     onSeasonLongPress = onSeasonLongPress,
                     onOpenMeta = onOpenMeta,
                     onCastClick = onCastClick,
@@ -2534,6 +2540,7 @@ private fun ConfiguredMetaSections(
     onSeasonLongPress: (Int) -> Unit,
     onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onOpenDownloads: (() -> Unit)? = null,
+    onOpenDownloadFilterSettings: (() -> Unit)? = null,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
@@ -2590,6 +2597,7 @@ private fun ConfiguredMetaSections(
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
                     onOpenDownloads = onOpenDownloads,
+                    onOpenDownloadFilterSettings = onOpenDownloadFilterSettings,
                 )
             }
             MetaScreenSectionKey.OVERVIEW -> {

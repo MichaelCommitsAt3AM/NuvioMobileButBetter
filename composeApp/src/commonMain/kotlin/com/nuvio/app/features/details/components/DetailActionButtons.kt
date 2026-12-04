@@ -289,6 +289,7 @@ fun DetailActions(
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
     onOpenDownloads: (() -> Unit)? = null,
+    onOpenDownloadFilterSettings: (() -> Unit)? = null,
 ) {
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
@@ -348,6 +349,7 @@ fun DetailActions(
         QualityDownloadSheet(
             meta = downloadMeta,
             onDismiss = { showDownloadSheet = false },
+            onOpenFilterSettings = onOpenDownloadFilterSettings,
         )
     }
 }
