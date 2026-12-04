@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.download_filter_settings_title
-import nuvio.composeapp.generated.resources.download_quality_desc
+import nuvio.composeapp.generated.resources.download_quality_custom_selected
+import nuvio.composeapp.generated.resources.download_quality_level_selected
+import nuvio.composeapp.generated.resources.download_quality_no_bitrate_limit
 import nuvio.composeapp.generated.resources.download_quality_error
 import nuvio.composeapp.generated.resources.download_quality_large_file
 import nuvio.composeapp.generated.resources.download_quality_loading
@@ -186,7 +189,7 @@ fun QualityDownloadSheet(
                                     ),
                                 )
                             } else {
-                                Message(stringResource(Res.string.download_quality_desc))
+                                Message(dataUseSummary())
                                 val sizeUnknown = stringResource(Res.string.download_quality_size_unknown)
                                 val starting = stringResource(Res.string.download_quality_starting)
                                 result.options.forEach { option ->
@@ -233,6 +236,17 @@ fun QualityDownloadSheet(
             }
         }
     }
+}
+
+/** The download filter's data use level, "Balanced selected", or that there is no bitrate limit. */
+@Composable
+private fun dataUseSummary(): String {
+    val config by DownloadFilterSettingsRepository.uiState.collectAsState()
+    LaunchedEffect(Unit) { DownloadFilterSettingsRepository.ensureLoaded() }
+    if (!config.bitrateLimitEnabled) return stringResource(Res.string.download_quality_no_bitrate_limit)
+    val preset = config.dataUsePreset()
+    if (preset == DataUsePreset.CUSTOM) return stringResource(Res.string.download_quality_custom_selected)
+    return stringResource(Res.string.download_quality_level_selected, stringResource(presetTitle(preset)))
 }
 
 @Composable
