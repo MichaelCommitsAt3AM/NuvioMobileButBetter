@@ -192,7 +192,7 @@ object AddonRepository {
         if (profile != null && (profile.kidsEnabled || profile.usesPrimaryAddons || profile.addonSyncProfileId != null)) return
         if (AddonStorage.isAddonDefaultsSeeded(profileId)) return
         AddonStorage.markAddonDefaultsSeeded(profileId)
-        if (_uiState.value.addons.any { it.manifestUrl != RECOMMENDED_SUBTITLES_URL }) return
+        if (_uiState.value.addons.any { !isManagedSubtitlesUrl(it.manifestUrl) }) return
         log.i { "seedDefaultAddonsIfEmpty() — installing ${DEFAULT_ADDON_URLS.size} default add-on(s) for profile $profileId" }
         DEFAULT_ADDON_URLS.forEach { url ->
             when (val outcome = addAddon(url)) {

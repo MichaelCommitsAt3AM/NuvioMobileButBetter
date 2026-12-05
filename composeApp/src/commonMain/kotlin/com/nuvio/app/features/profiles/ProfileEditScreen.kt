@@ -398,7 +398,7 @@ fun ProfileEditScreen(
                             Text(message, color = MaterialTheme.colorScheme.error)
                             NuvioPrimaryButton(text = "Retry", onClick = { addonRetry++ })
                         }
-                        addonRows.filter { it.url != RECOMMENDED_SUBTITLES_URL }.forEach { row ->
+                        addonRows.filter { !isManagedSubtitlesUrl(it.url) }.forEach { row ->
                             val blocked = kidsEnabled && isKidsConflictingAddon(row)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text((row.name ?: row.url) + if (blocked) " — unavailable for kids profiles" else "", modifier = Modifier.weight(1f))
