@@ -169,6 +169,34 @@ class PlayerBarDetectionTest {
     }
 
     @Test
+    fun `a minute of steady zero-bar samples ends detection with no bars`() {
+        val detector = VideoBarDetector()
+        detector.feed(*Array(29) { sample(0f) })
+        assertEquals(BarDetectionResult.Pending, detector.result)
+        detector.feed(sample(0f))
+        assertEquals(BarDetectionResult.NoBars, detector.result)
+        assertEquals(30, detector.sampleCount)
+    }
+
+    @Test
+    fun `dark frames do not break the no-bars streak`() {
+        val detector = VideoBarDetector()
+        detector.feed(*Array(15) { sample(0f) })
+        detector.feed(*Array(10) { sample(0.30f, centerLuma = 2) })
+        detector.feed(*Array(15) { sample(0f) })
+        assertEquals(BarDetectionResult.NoBars, detector.result)
+    }
+
+    @Test
+    fun `a disagreeing window restarts the no-bars streak`() {
+        val detector = VideoBarDetector()
+        detector.feed(*Array(20) { sample(0f) })
+        detector.feed(sample(0.05f))
+        detector.feed(*Array(20) { sample(0f) })
+        assertEquals(BarDetectionResult.Pending, detector.result)
+    }
+
+    @Test
     fun `gives up after the sampling budget`() {
         val detector = VideoBarDetector(BarDetectorConfig(maxSamples = 10))
         detector.feed(*Array(10) { sample(0f) })

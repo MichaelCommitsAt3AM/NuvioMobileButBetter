@@ -74,7 +74,7 @@ internal sealed interface BarDetectionResult {
     /** Confident: the frame has these bars. */
     data class Found(val bars: PlayerVideoBars) : BarDetectionResult
 
-    /** Gave up after the sampling budget without ever seeing stable bars. */
+    /** Saw steady "no bars" for long enough, or ran out of sampling budget without stable bars. */
     data object NoBars : BarDetectionResult
 }
 
@@ -91,6 +91,13 @@ internal data class BarDetectorConfig(
     val minCenterLuma: Int = 10,
     /** Agreeing samples with less bar than this mean "no bars", which is not a result. */
     val minBar: Float = 0.005f,
+    /**
+     * Consecutive steady "no bars" window readings (one per usable sample once the window is
+     * full) after which detection stops with [BarDetectionResult.NoBars]. 26 readings need
+     * 30 usable samples, about one minute at the fast interval, instead of sampling for the
+     * whole budget (~11 minutes).
+     */
+    val noBarsStreakToStop: Int = 26,
     val fastSamples: Int = 30,
     val maxSamples: Int = 90,
     val fastIntervalMs: Long = 2_000L,
@@ -111,6 +118,7 @@ internal class VideoBarDetector(private val config: BarDetectorConfig = BarDetec
 
     private val window = ArrayDeque<BarSample>()
     private var total = 0
+    private var noBarsStreak = 0
 
     val sampleCount: Int get() = total
 
@@ -149,7 +157,9 @@ internal class VideoBarDetector(private val config: BarDetectorConfig = BarDetec
             evaluateWindow()
         }
 
-        if (result == BarDetectionResult.Pending && total >= config.maxSamples) {
+        if (result == BarDetectionResult.Pending &&
+            (total >= config.maxSamples || noBarsStreak >= config.noBarsStreakToStop)
+        ) {
             result = BarDetectionResult.NoBars
         }
     }
@@ -167,9 +177,13 @@ internal class VideoBarDetector(private val config: BarDetectorConfig = BarDetec
         val maxTop = window.maxOf { it.top }
         val minBottom = window.minOf { it.bottom }
         val maxBottom = window.maxOf { it.bottom }
-        if (max(maxTop - minTop, maxBottom - minBottom) > config.maxSpread) return
+        if (max(maxTop - minTop, maxBottom - minBottom) > config.maxSpread) {
+            noBarsStreak = 0
+            return
+        }
         if (min(minTop, minBottom) < config.minBar) {
             sawNoBars = true
+            noBarsStreak++
             return
         }
         result = BarDetectionResult.Found(PlayerVideoBars(topFraction = minTop, bottomFraction = minBottom))
