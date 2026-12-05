@@ -130,6 +130,7 @@ fun SubtitleModal(
         buildSubtitleSelectionOptions(activeLanguageKey, subtitleTracks, addonSubtitles)
     }
     val keyedOptions = remember(options) { options.withDuplicateSafeLazyKeys { it.id } }
+    val optionOrdinals = remember(options) { subtitleOptionOrdinals(options) }
     val selectedOptionId = pendingOptionId ?: playbackOptionId
     val languageListState = rememberLazyListState()
     val optionsListState = rememberLazyListState()
@@ -265,6 +266,7 @@ fun SubtitleModal(
                                         val option = keyedOption.value
                                         SubtitleOptionRow(
                                             option = option,
+                                            ordinal = optionOrdinals[option.id],
                                             selected = option.id == selectedOptionId,
                                             onClick = {
                                                 pendingOptionId = option.id
@@ -397,22 +399,24 @@ private fun SubtitleLanguageRow(
 @Composable
 private fun SubtitleOptionRow(
     option: SubtitleSelectionOption,
+    ordinal: Int?,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val sourceLabel: String
-    val title: String
+    val language: String
     val metadata: String?
 
     when (option) {
         is SubtitleSelectionOption.BuiltIn -> {
             sourceLabel = stringResource(Res.string.compose_player_built_in)
-            title = localizedTrackDisplayName(
-                option.track.label,
-                option.track.language,
-                option.track.index,
-            )
+            // The track label is often a MIME type or release name; show just the language.
+            language = if (languageLabelResForCode(option.track.language) != null) {
+                languageLabelForCode(option.track.language)
+            } else {
+                localizedTrackDisplayName(option.track.label, option.track.language, option.track.index)
+            }
             metadata = if (option.track.isForced) {
                 stringResource(Res.string.settings_playback_option_forced)
             } else {
@@ -422,10 +426,11 @@ private fun SubtitleOptionRow(
 
         is SubtitleSelectionOption.Addon -> {
             sourceLabel = option.subtitle.addonName ?: stringResource(Res.string.addon_title)
-            title = option.subtitle.title ?: languageLabelForCode(option.subtitle.language)
-            metadata = (option.subtitle.label ?: option.subtitle.display).takeIf { it.isNotBlank() && it != title }
+            language = languageLabelForCode(option.subtitle.language)
+            metadata = null
         }
     }
+    val title = if (ordinal != null) "$language $ordinal" else language
 
     Row(
         modifier = Modifier
