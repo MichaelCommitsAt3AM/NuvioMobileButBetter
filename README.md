@@ -35,6 +35,15 @@ New kids profiles start with cast enrichment off and enable TMDB metadata enrich
 
 Kids setup requires a signed-in account, a personal TMDB API key and a backend with the existing desktop kids-profile RPCs installed. The primary profile stays the parent profile. KidsScreen holds the encrypted TMDB key; this device stores the configuration management token and keeps the TMDB key in that profile’s local integration settings. Changing a kids rating on a new device may require entering the TMDB key once.
 
+## Playback in this fork
+
+- Resuming an episode no longer shows "No streams found" when two searches for it start together.
+- When a dead debrid link plays a short "Something went wrong" video instead of the title, the next matching stream plays from the same position.
+- On Android, streams start faster: the player skips the add-on's redirects, and resumes on Wi-Fi fetch the parts of the file the player needs first.
+- Subtitle rows show the format (PGS, ASS, VobSub, DVB) beside the language when it is known.
+
+Maintainer details: [docs/FORK_CHANGES.md](docs/FORK_CHANGES.md).
+
 ## Build from source
 
 ```bash

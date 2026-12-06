@@ -433,8 +433,15 @@ private fun ExoPlayerSurface(
                 if (vodFactory === upstream) platformFactory(useDiskCache = true) else vodFactory
             }
         }
+        // Fork change: resume warm ranges are read through this same cache (see StreamStartupWarmup),
+        // and the player's reads let a warm read of the same area stop first.
+        StreamStartupWarmup.attachCacheReader(sourceUrl, cacheWarmRangeReader(cached, sourceUrl))
         SubtitleRoutingDataSourceFactory(
-            media = ContentLengthProbeDataSourceFactory(cached, sourceUrl, sourceContentLength),
+            media = ContentLengthProbeDataSourceFactory(
+                WarmupYieldingDataSourceFactory(cached, sourceUrl),
+                sourceUrl,
+                sourceContentLength,
+            ),
             subtitles = subtitleDataSourceFactory(context, externalSubtitles),
         )
     }
@@ -2005,6 +2012,9 @@ private class NuvioLibmpvView(
         playWhenReady: Boolean,
     ) {
         surfaceReady.await()
+        // Fork change: open the warmed final URL when StreamStartupWarmup resolved one in time
+        // (single use; waits at most until its resolve budget runs out). Retries open the add-on URL.
+        val playerUrl = withContext(Dispatchers.IO) { StreamStartupWarmup.sourceForPlayer(sourceUrl) }
         withContext(mpvDispatcher) {
             if (!released.get()) {
                 val sameSource =
@@ -2017,7 +2027,7 @@ private class NuvioLibmpvView(
                 currentRequestHeaders = requestHeaders
                 currentExternalSubtitles = externalSubtitles
                 if (!sameSource) {
-                    loadCurrentSourceNow(playWhenReady = playWhenReady)
+                    loadCurrentSourceNow(playWhenReady = playWhenReady, playerUrl = playerUrl)
                 } else {
                     applyRequestHeadersNow(requestHeaders)
                     setPausedNow(!playWhenReady)
@@ -2026,13 +2036,13 @@ private class NuvioLibmpvView(
         }
     }
 
-    private fun loadCurrentSourceNow(playWhenReady: Boolean) {
+    private fun loadCurrentSourceNow(playWhenReady: Boolean, playerUrl: String? = null) {
         val sourceUrl = currentSourceUrl ?: return
         applyRequestHeadersNow(currentRequestHeaders)
         setPausedNow(!playWhenReady)
         mpv.setPropertyString("aid", "auto")
         fileLoaded = false
-        mpv.command("loadfile", sourceUrl.toMpvSource(), "replace")
+        mpv.command("loadfile", (playerUrl ?: sourceUrl).toMpvSource(), "replace")
         currentSourceAudioUrl?.takeIf { it.isNotBlank() }?.let { sourceAudioUrl ->
             mpv.command("audio-add", sourceAudioUrl.toMpvSource(), "auto")
         }

@@ -44,7 +44,8 @@ internal object PlayerPlaybackNetworking {
         }
     }
 
-    private val playbackHttpClient: OkHttpClient by lazy {
+    /** Connection settings shared by playback and the stream warm-up, without interceptors. */
+    private val baseHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .dns(IPv4FirstDns())
             .sslSocketFactory(sslContext.socketFactory, trustAllManager)
@@ -55,8 +56,28 @@ internal object PlayerPlaybackNetworking {
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
+            .build()
+    }
+
+    private val playbackHttpClient: OkHttpClient by lazy {
+        baseHttpClient.newBuilder()
             .addInterceptor(NetworkErrorInterceptor())
             .addInterceptor(SentryNetworkBreadcrumbInterceptor())
+            // Fork change: innermost, so the breadcrumbs above keep recording the add-on URL
+            // rather than the warmed final URL, which can carry tokens.
+            .addInterceptor(StreamStartupWarmup.interceptor)
+            .build()
+    }
+
+    /**
+     * Client for [StreamStartupWarmup]: follows no redirects (it walks them itself) and records no
+     * breadcrumbs (final URLs can carry tokens). Shares the playback connection pool.
+     */
+    internal val warmupHttpClient: OkHttpClient by lazy {
+        baseHttpClient.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(5, TimeUnit.SECONDS)
             .build()
     }
 

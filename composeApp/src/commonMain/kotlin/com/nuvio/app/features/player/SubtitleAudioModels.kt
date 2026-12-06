@@ -26,6 +26,32 @@ data class SubtitleTrack(
     val isForced: Boolean = false,
 )
 
+/** Subtitle formats worth naming beside the language: image-based ones and styled ASS (fork change). */
+enum class SubtitleFormatBadge(val label: String) {
+    ASS("ASS"),
+    PGS("PGS"),
+    VOBSUB("VobSub"),
+    DVB("DVB"),
+}
+
+private val subtitleFormatNameWords = listOf(
+    Regex("""\b(pgs|pgssub|sup|hdmv)\b""", RegexOption.IGNORE_CASE) to SubtitleFormatBadge.PGS,
+    Regex("""\b(vobsub|dvdsub|idx)\b""", RegexOption.IGNORE_CASE) to SubtitleFormatBadge.VOBSUB,
+    Regex("""\b(dvb|dvbsub)\b""", RegexOption.IGNORE_CASE) to SubtitleFormatBadge.DVB,
+    Regex("""\b(ass|ssa)\b""", RegexOption.IGNORE_CASE) to SubtitleFormatBadge.ASS,
+)
+
+/**
+ * The subtitle format named in a track or file name, e.g. "English PGS" or "Signs [SSA]"
+ * (fork change, ported from the desktop fork: shown beside the language in the subtitle panel).
+ * ExoPlayer's track labels carry the format (CustomDefaultTrackNameProvider), so built-in tracks
+ * and add-on subtitle names are both read this way. Whole words only.
+ */
+internal fun subtitleFormatBadgeFromName(vararg names: String?): SubtitleFormatBadge? =
+    names.asSequence().filterNotNull().firstNotNullOfOrNull { name ->
+        subtitleFormatNameWords.firstOrNull { (pattern, _) -> pattern.containsMatchIn(name) }?.second
+    }
+
 data class AddonSubtitle(
     val id: String,
     val url: String,

@@ -109,6 +109,7 @@ internal class PlayerScreenRuntime(
     var airsPrefix: String = ""
     var tbaLabel: String = ""
     var genericUnknownLabel: String = ""
+    var playerErrorClipMessage: String = ""
     var parentalGuideLabels: ParentalGuideLabels = ParentalGuideLabels("", "", "", "", "", "", "", "")
 
     var gestureController: PlayerGestureController? = null
@@ -256,6 +257,8 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    /** Source already checked for being an error clip (fork change, see tryFallbackAfterErrorClip). */
+    var errorClipCheckedSourceUrl: String? = null
 
     /** Source the engine reported as Dolby Vision this device cannot show; its later "no error" reports are ignored. */
     var dolbyVisionBlockedSourceUrl: String? = null

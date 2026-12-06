@@ -7,6 +7,21 @@ import kotlin.test.assertIs
 class SubtitleSelectionModelTest {
 
     @Test
+    fun formatIsReadFromTheTrackOrSubtitleName() {
+        // ExoPlayer labels built-in tracks with their format (CustomDefaultTrackNameProvider).
+        assertEquals(SubtitleFormatBadge.PGS, subtitleFormatBadgeFromName("English, PGS"))
+        assertEquals(SubtitleFormatBadge.PGS, subtitleFormatBadgeFromName("English PGS"))
+        assertEquals(SubtitleFormatBadge.PGS, subtitleFormatBadgeFromName(null, "English (pgs)"))
+        assertEquals(SubtitleFormatBadge.PGS, subtitleFormatBadgeFromName("Movie.2024.sup"))
+        assertEquals(SubtitleFormatBadge.ASS, subtitleFormatBadgeFromName("Signs & Songs [SSA]"))
+        assertEquals(SubtitleFormatBadge.VOBSUB, subtitleFormatBadgeFromName("English VobSub"))
+        assertEquals(SubtitleFormatBadge.DVB, subtitleFormatBadgeFromName("Deutsch DVB"))
+        // Words that only contain a format name are not formats.
+        assertEquals(null, subtitleFormatBadgeFromName("Superman Returns", "Assassins", "English SDH", "English, SRT"))
+        assertEquals(null, subtitleFormatBadgeFromName(null))
+    }
+
+    @Test
     fun groupsTracksAndAddonsByLanguageWithPreferredLanguagesFirst() {
         val tracks = listOf(
             subtitleTrack(index = 0, language = "fr"),

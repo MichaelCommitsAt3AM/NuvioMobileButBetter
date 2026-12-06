@@ -431,6 +431,15 @@ private fun SubtitleOptionRow(
         }
     }
     val title = if (ordinal != null) "$language $ordinal" else language
+    // Fork change: the format (PGS, ASS, ...) beside the language, when the name says it.
+    val formatLabel = when (option) {
+        is SubtitleSelectionOption.BuiltIn -> subtitleFormatBadgeFromName(option.track.label)
+        is SubtitleSelectionOption.Addon -> subtitleFormatBadgeFromName(
+            option.subtitle.title,
+            option.subtitle.label,
+            option.subtitle.display,
+        )
+    }?.label
 
     Row(
         modifier = Modifier
@@ -455,13 +464,20 @@ private fun SubtitleOptionRow(
                     AutoSyncedChip(it.subtitle.url, selected) // AutoSync hook
                 }
             }
-            Text(
-                text = title,
-                color = if (selected) tokens.colors.onAccent else Color.White,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    color = if (selected) tokens.colors.onAccent else Color.White,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                formatLabel?.let { SubtitleFormatChip(label = it, selected = selected) }
+            }
             metadata?.let {
                 Text(
                     text = it,
@@ -515,6 +531,29 @@ private fun SubtitleSourceChip(
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Small outlined tag naming the subtitle format beside the language (fork change). */
+@Composable
+private fun SubtitleFormatChip(
+    label: String,
+    selected: Boolean,
+) {
+    val tokens = MaterialTheme.nuvio
+    val shape = RoundedCornerShape(4.dp)
+    val color = if (selected) tokens.colors.onAccent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.7f)
+    Box(
+        modifier = Modifier
+            .border(1.dp, color.copy(alpha = 0.5f), shape)
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = label,
+            color = color,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
         )
     }
 }

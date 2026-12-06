@@ -263,6 +263,15 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 DisposableEffect(Unit) {
                     onDispose { active.value = false }
                 }
+                // Fork change: resolve (and for resumes warm) the stream while the surface is built.
+                if (activeStream?.ytId == null) {
+                    PrepareStreamStartup(
+                        sourceUrl = playerSurfaceSourceUrl,
+                        requestHeaders = activeSourceHeaders,
+                        streamType = activeStreamType,
+                        resumeFraction = remember { streamStartupResumeFraction() },
+                    )
+                }
                 PlatformPlayerSurface(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,
@@ -291,6 +300,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onSnapshot = { snapshot ->
                         if (!active.value || !updatePlaybackSnapshot(snapshot, playbackKey)) return@PlatformPlayerSurface
+                        if (tryFallbackAfterErrorClip()) return@PlatformPlayerSurface
                         if (snapshot.isPlaying) {
                             decoderErrorBeforeFailover = null
                             decoderFailedSourceKeys.clear()
